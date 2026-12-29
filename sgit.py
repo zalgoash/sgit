@@ -176,8 +176,9 @@ def runRawGit(
 def findGitDir(required: bool = True) -> Path | None:
     proc = runRawGit(["git", "rev-parse", "--git-dir"], check=False)
     if proc.returncode != 0:
+        errTxt = proc.stderr.decode("utf-8", errors="replace").strip()
         if required:
-            die("not a git repo")
+            die(f"not a git repo: {errTxt}" if errTxt else "not a git repo")
         return None
     raw = proc.stdout.decode("utf-8", errors="replace").strip()
     return Path(raw).resolve()
@@ -1261,8 +1262,18 @@ def cmdInit(args: argparse.Namespace) -> None:
         writeJsonFile(globalConfigPath, merged)
         emit(f"wrote {globalConfigPath}")
         return
-    gitDir = findGitDir(required=False)
-    if gitDir is None:
+    envC = dict(os.environ)
+    if envC.get("LC_ALL") and not envC.get("LC_CTYPE"):
+        envC["LC_CTYPE"] = envC["LC_ALL"]
+    envC.pop("LC_ALL", None)
+    envC["LC_MESSAGES"] = "C"
+    pre = runRawGit(["git", "rev-parse", "--git-dir"], env=envC, check=False)
+    if pre.returncode == 0:
+        gitDir = Path(pre.stdout.decode("utf-8", errors="replace").strip()).resolve()
+    else:
+        preErr = pre.stderr.decode("utf-8", errors="replace").strip()
+        if preErr and "not a git repository" not in preErr.lower():
+            die(f"git fail ({pre.returncode}): {preErr}")
         initProc = runRawGit(["git", "init", "-b", args.branch], check=False)
         if initProc.returncode != 0:
             runRawGit(["git", "init"], check=True)
