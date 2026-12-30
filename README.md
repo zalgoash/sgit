@@ -28,7 +28,6 @@ Termux:
 
 ```sh
 cp sgit.py "$PREFIX/bin/sgit"
-sed -i "1s|^#!.*|#!$PREFIX/bin/python3|" "$PREFIX/bin/sgit"
 chmod +x "$PREFIX/bin/sgit"
 ```
 
